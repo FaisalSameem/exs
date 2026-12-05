@@ -1,0 +1,6 @@
+# Normalize line endings in the repo (this project was authored on Windows).
+# Checking out on Linux/CI then matches what the workflow builds.
+* text=auto eol=lf
+
+# Binary assets must not be touched.
+*.png binary
