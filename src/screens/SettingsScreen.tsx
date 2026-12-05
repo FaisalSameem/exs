@@ -15,6 +15,9 @@ const THEME_OPTIONS: ReadonlyArray<{ value: Theme; label: string }> = [
   { value: 'dark', label: 'Dark' },
 ];
 
+/** Display currency. Storage is always integer cents, so switching is lossless. */
+const CURRENCY_OPTIONS = ['CAD', 'USD', 'EUR', 'GBP', 'AUD', 'NZD', 'JPY', 'INR'] as const;
+
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const day = 86_400_000;
@@ -187,9 +190,20 @@ export function SettingsScreen() {
         <div className="list-item">
           <span className="list-label">
             <span className="list-title">Currency</span>
-            <span className="list-sub">Amounts are stored as integer cents</span>
+            <span className="list-sub">Display only — amounts stay in cents</span>
           </span>
-          <span className="muted">{currency}</span>
+          <select
+            className="select"
+            value={currency}
+            onChange={(e) => updateSettings({ currency: e.target.value })}
+            aria-label="Currency"
+          >
+            {CURRENCY_OPTIONS.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 

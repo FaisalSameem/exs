@@ -168,6 +168,36 @@ check('storage row present', (document.body.textContent ?? '').includes('Storage
 /* ── appearance toggle ───────────────────────────────────────────────────── */
 
 check(
+  'currency select forwards the seeded currency',
+  (document.querySelector('.list .select') as HTMLSelectElement | null)?.value === 'CAD',
+  String((document.querySelector('.list .select') as HTMLSelectElement | null)?.value),
+);
+
+/** Drive a <select> the way React's onChange expects. */
+async function chooseCurrency(code: string): Promise<void> {
+  const select = document.querySelector('.list .select');
+  if (!(select instanceof window.HTMLSelectElement)) throw new Error('currency select missing');
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set;
+    setter?.call(select, code);
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await settle(80);
+}
+
+// The budget label is the cheapest observable that formatting follows settings.
+await chooseCurrency('EUR');
+check('currency change re-formats amounts', (document.body.textContent ?? '').includes('€'), 'no euro symbol');
+await chooseCurrency('CAD');
+check(
+  'currency change back to CAD takes effect',
+  (document.querySelector('.list .select') as HTMLSelectElement | null)?.value === 'CAD' &&
+    !(document.body.textContent ?? '').includes('€'),
+  'CAD not restored',
+);
+
+check(
   'no theme override by default',
   document.documentElement.dataset.theme === undefined,
   String(document.documentElement.dataset.theme),

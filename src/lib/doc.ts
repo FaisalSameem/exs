@@ -30,7 +30,7 @@ export const CATEGORY_COLORS = [
 ] as const;
 
 const DEFAULT_SETTINGS: Settings = {
-  currency: 'USD',
+  currency: 'CAD',
   weekStart: 1,
   lastBackupAt: null,
   statsOrder: ['month', 'running', 'calendar', 'period'],

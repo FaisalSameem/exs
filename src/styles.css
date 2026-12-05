@@ -654,6 +654,23 @@ h3 {
   border-color: var(--accent);
 }
 
+/* Compact select for a settings row, e.g. currency. */
+.select {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  flex: none;
+}
+
+.select:focus {
+  border-color: var(--accent);
+}
+
 .amount-wrap {
   display: flex;
   align-items: center;

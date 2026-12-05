@@ -6,33 +6,57 @@
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
 const axisFormatters = new Map<string, Intl.NumberFormat>();
 
-function currencyFormatter(currency: string): Intl.NumberFormat {
-  let f = currencyFormatters.get(currency);
-  if (!f) {
-    f = new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    currencyFormatters.set(currency, f);
+const FALLBACK_CURRENCY = 'USD';
+
+function makeFormatter(
+  cache: Map<string, Intl.NumberFormat>,
+  currency: string,
+  options: Intl.NumberFormatOptions,
+): Intl.NumberFormat {
+  const key = `${currency}|${JSON.stringify(options)}`;
+  let formatter = cache.get(key);
+  if (!formatter) {
+    try {
+      formatter = new Intl.NumberFormat(undefined, { ...options, currency });
+    } catch {
+      // An unrecognised currency code (possible via a hand-edited import) must
+      // not take the whole screen down.
+      formatter = new Intl.NumberFormat(undefined, { ...options, currency: FALLBACK_CURRENCY });
+    }
+    cache.set(key, formatter);
   }
-  return f;
+  return formatter;
+}
+
+function currencyFormatter(currency: string): Intl.NumberFormat {
+  return makeFormatter(currencyFormatters, currency, {
+    style: 'currency',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 function axisFormatter(currency: string): Intl.NumberFormat {
-  let f = axisFormatters.get(currency);
-  if (!f) {
-    f = new Intl.NumberFormat(undefined, {
+  return makeFormatter(axisFormatters, currency, {
+    style: 'currency',
+    notation: 'compact',
+    maximumFractionDigits: 1,
+    minimumFractionDigits: 0,
+  });
+}
+
+/** The bare symbol for an amount field prefix: $, €, £. */
+export function currencySymbol(currency = FALLBACK_CURRENCY): string {
+  try {
+    const parts = new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
-      notation: 'compact',
-      maximumFractionDigits: 1,
-      minimumFractionDigits: 0,
-    });
-    axisFormatters.set(currency, f);
+      currencyDisplay: 'narrowSymbol',
+    }).formatToParts(0);
+    return parts.find((part) => part.type === 'currency')?.value ?? '$';
+  } catch {
+    return '$';
   }
-  return f;
 }
 
 export function formatCents(cents: number, currency = 'USD'): string {

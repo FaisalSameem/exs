@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Expense } from '../types';
 import { useStore } from '../lib/store';
-import { centsToInput, parseAmountToCents } from '../lib/money';
+import { centsToInput, currencySymbol, parseAmountToCents } from '../lib/money';
 import { addDays, todayISO } from '../lib/dates';
 import { Sheet } from './Sheet';
 
@@ -95,7 +95,7 @@ export function ExpenseEditor({
       ) : null}
 
       <div className="amount-wrap">
-        <span className="amount-symbol">$</span>
+        <span className="amount-symbol">{currencySymbol(doc.settings.currency)}</span>
         <input
           className="amount-input"
           value={amount}

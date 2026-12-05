@@ -21,7 +21,7 @@ import {
   startOfWeek,
   startOfPrevMonth,
 } from '../src/lib/dates';
-import { centsToInput, formatCents, parseAmountToCents } from '../src/lib/money';
+import { centsToInput, currencySymbol, formatAxis, formatCents, parseAmountToCents } from '../src/lib/money';
 import {
   budgetRows,
   bucketsFor,
@@ -157,6 +157,27 @@ check('parse too large', parseAmountToCents('99999999.99'), null);
 check('centsToInput', centsToInput(1234), '12.34');
 check('centsToInput pads', centsToInput(5), '0.05');
 check('centsToInput whole', centsToInput(2000), '20.00');
+
+// Symbols are locale-dependent (en-US renders CAD as "CA$"), so assert the
+// currency character, not the exact string.
+check('symbol for CAD reads as a dollar', currencySymbol('CAD').includes('$'), true);
+check('symbol for EUR reads as euro', currencySymbol('EUR').includes('€'), true);
+check('symbol for GBP reads as pound', currencySymbol('GBP').includes('£'), true);
+check(
+  'an unrecognised currency falls back instead of throwing',
+  typeof currencySymbol('ZZZ') === 'string' && currencySymbol('ZZZ').length > 0,
+  true,
+);
+check(
+  'formatting an unrecognised currency does not throw',
+  typeof formatCents(100, 'ZZZ') === 'string',
+  true,
+);
+check(
+  'axis formatting an unrecognised currency does not throw',
+  typeof formatAxis(100_000, 'ZZZ') === 'string',
+  true,
+);
 check('formatCents', formatCents(123456, 'USD'), new Intl.NumberFormat(undefined, {
   style: 'currency',
   currency: 'USD',
@@ -282,6 +303,7 @@ check('default stats order', seeded.settings.statsOrder, [
   'period',
 ]);
 check('seed theme follows the system', seeded.settings.theme, 'system');
+check('seed currency is CAD', seeded.settings.currency, 'CAD');
 
 const goodCat = seeded.categories[0];
 
