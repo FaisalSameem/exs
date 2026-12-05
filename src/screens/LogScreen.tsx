@@ -18,7 +18,6 @@ export function LogScreen() {
   const [editor, setEditor] = useState<EditorState | null>(null);
 
   const today = todayISO();
-  const currency = doc.settings.currency;
 
   const groups = useMemo(() => {
     const live = doc.expenses.filter((e) => !e.deleted);
@@ -98,7 +97,7 @@ export function LogScreen() {
           <div className="day-group" key={group.date}>
             <div className="day-head">
               <span>{relativeDayLabel(group.date, today)}</span>
-              <span className="day-total">{formatCents(group.total, currency)}</span>
+              <span className="day-total">{formatCents(group.total)}</span>
             </div>
             <div className="rows">
               {group.list.map((expense) => {
@@ -117,7 +116,7 @@ export function LogScreen() {
                         <span className="row-sub">{cat?.name ?? 'Uncategorised'}</span>
                       ) : null}
                     </span>
-                    <span className="row-amount">{formatCents(expense.amount, currency)}</span>
+                    <span className="row-amount">{formatCents(expense.amount)}</span>
                   </button>
                 );
               })}

@@ -51,7 +51,7 @@ const BLOCK_LABELS: Record<StatsBlock, string> = {
   period: 'Period analysis',
 };
 
-function BudgetLine({ row, currency }: { row: BudgetRow; currency: string }) {
+function BudgetLine({ row }: { row: BudgetRow }) {
   const pct = Math.min(100, Math.round(row.ratio * 100));
   const fill = cx('bar-fill', row.over ? 'is-over' : row.ratio >= 0.9 ? 'is-near' : '');
   return (
@@ -62,7 +62,7 @@ function BudgetLine({ row, currency }: { row: BudgetRow; currency: string }) {
           <span>{row.cat.name}</span>
         </span>
         <span className="budget-figs">
-          {formatCents(row.spent, currency)} / {formatCents(row.budget, currency)}
+          {formatCents(row.spent)} / {formatCents(row.budget)}
         </span>
       </div>
       <div className="bar">
@@ -70,8 +70,8 @@ function BudgetLine({ row, currency }: { row: BudgetRow; currency: string }) {
       </div>
       <span className="muted small">
         {row.over
-          ? `${formatCents(-row.remaining, currency)} over budget`
-          : `${formatCents(row.remaining, currency)} left`}
+          ? `${formatCents(-row.remaining)} over budget`
+          : `${formatCents(row.remaining)} left`}
       </span>
     </div>
   );
@@ -86,7 +86,6 @@ export function StatsScreen() {
   const categories = useCategoryMap();
   const today = todayISO();
   const weekStart = doc.settings.weekStart;
-  const currency = doc.settings.currency;
 
   const [catFilter, setCatFilter] = useState<Set<string>>(() => new Set());
   const [preset, setPreset] = useState<RangePreset>('this-month');
@@ -236,14 +235,14 @@ export function StatsScreen() {
           <span className="card-title">This month</span>
           <span className="muted small">{monthLabel(today)}</span>
         </div>
-        <div className="big-amount">{formatCents(monthTotal, currency)}</div>
+        <div className="big-amount">{formatCents(monthTotal)}</div>
         <div className="muted small">
           {monthList.length} {monthList.length === 1 ? 'expense' : 'expenses'} over {dayOfMonth}{' '}
           {dayOfMonth === 1 ? 'day' : 'days'} ·{' '}
-          {formatCents(avgOfMonth(monthTotal, dayOfMonth), currency)}/day
+          {formatCents(avgOfMonth(monthTotal, dayOfMonth))}/day
         </div>
 
-        <CumulativeArea values={monthCumulative} currency={currency} />
+        <CumulativeArea values={monthCumulative} />
 
         {budgets.length > 0 ? (
           <div style={{ marginTop: 14 }}>
@@ -251,12 +250,12 @@ export function StatsScreen() {
               <span className="card-title">Budgets</span>
               <span className="muted small">
                 {budgetLeft >= 0
-                  ? `${formatCents(budgetLeft, currency)} left of ${formatCents(budgetTotal, currency)}`
-                  : `${formatCents(-budgetLeft, currency)} over`}
+                  ? `${formatCents(budgetLeft)} left of ${formatCents(budgetTotal)}`
+                  : `${formatCents(-budgetLeft)} over`}
               </span>
             </div>
             {budgets.map((row) => (
-              <BudgetLine key={row.cat.id} row={row} currency={currency} />
+              <BudgetLine key={row.cat.id} row={row} />
             ))}
           </div>
         ) : null}
@@ -269,12 +268,7 @@ export function StatsScreen() {
         <div className="card-head">
           <span className="card-title">Running totals by category</span>
         </div>
-        <StackedCumulative
-          series={series}
-          currency={currency}
-          isolated={isolated}
-          onIsolate={setIsolated}
-        />
+        <StackedCumulative series={series} isolated={isolated} onIsolate={setIsolated} />
       </section>
     ),
 
@@ -362,7 +356,7 @@ export function StatsScreen() {
           </div>
         ) : null}
 
-        <div className="big-amount">{formatCents(periodTotal, currency)}</div>
+        <div className="big-amount">{formatCents(periodTotal)}</div>
 
         <div className="kpis" style={{ marginTop: 10 }}>
           <div className="kpi">
@@ -371,31 +365,31 @@ export function StatsScreen() {
           </div>
           <div className="kpi">
             <div className="kpi-label">Avg / day</div>
-            <div className="kpi-value">{formatCents(avgPerDay, currency)}</div>
+            <div className="kpi-value">{formatCents(avgPerDay)}</div>
           </div>
           <div className="kpi">
             <div className="kpi-label">Biggest</div>
             <div className="kpi-value">
-              {biggest ? formatCents(biggest.amount, currency) : '—'}
+              {biggest ? formatCents(biggest.amount) : '—'}
             </div>
           </div>
           <div className="kpi">
             <div className="kpi-label">Avg / entry</div>
             <div className="kpi-value">
               {periodList.length
-                ? formatCents(Math.round(periodTotal / periodList.length), currency)
+                ? formatCents(Math.round(periodTotal / periodList.length))
                 : '—'}
             </div>
           </div>
         </div>
 
-        <DayBars buckets={bars} currency={currency} />
+        <DayBars buckets={bars} />
 
         <div style={{ marginTop: 12 }}>
           <div className="stat-line">
             <span className="muted">Previous period</span>
             <span className="tabular muted">
-              {formatCents(prevTotal, currency)} · {rangeLabel(prevRange)}
+              {formatCents(prevTotal)} · {rangeLabel(prevRange)}
             </span>
           </div>
           <div className="stat-line">
@@ -409,7 +403,7 @@ export function StatsScreen() {
               {comparison.pct === null
                 ? comparison.delta === 0
                   ? '—'
-                  : formatCents(comparison.delta, currency)
+                  : formatCents(comparison.delta)
                 : `${comparison.delta >= 0 ? '+' : ''}${Math.round(comparison.pct * 100)}%`}
             </span>
           </div>
@@ -433,7 +427,7 @@ export function StatsScreen() {
                         · {Math.round(share * 100)}% · {slice.count}
                       </span>
                     </span>
-                    <span className="cb-figs">{formatCents(slice.total, currency)}</span>
+                    <span className="cb-figs">{formatCents(slice.total)}</span>
                   </div>
                   <div className="bar">
                     <div
@@ -492,7 +486,7 @@ export function StatsScreen() {
         <ExpenseEditor expense={dayEdit} onClose={() => setDayEdit(null)} />
       ) : dayPick ? (
         <Sheet title={relativeDayLabel(dayPick, today)} onClose={() => setDayPick(null)}>
-          <div className="big-amount">{formatCents(sumCents(dayList), currency)}</div>
+          <div className="big-amount">{formatCents(sumCents(dayList))}</div>
           <div className="muted small">
             {dayList.length} {dayList.length === 1 ? 'expense' : 'expenses'}
           </div>
@@ -511,7 +505,7 @@ export function StatsScreen() {
                         <span className="row-sub">{category?.name ?? 'Uncategorised'}</span>
                       ) : null}
                     </span>
-                    <span className="row-amount">{formatCents(expense.amount, currency)}</span>
+                    <span className="row-amount">{formatCents(expense.amount)}</span>
                   </button>
                 );
               })}

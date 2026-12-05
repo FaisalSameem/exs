@@ -36,6 +36,10 @@ export type StatsBlock = 'month' | 'running' | 'calendar' | 'period';
 export type Theme = 'system' | 'light' | 'dark';
 
 export interface Settings {
+  /**
+   * Retained for schema compatibility. Display is always a bare "$", so this
+   * value is no longer read anywhere.
+   */
   currency: string;
   /** 0 = Sunday, 1 = Monday. Affects week ranges and the heatmap grid. */
   weekStart: 0 | 1;

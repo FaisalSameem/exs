@@ -81,7 +81,7 @@ the next save — the known data is untouched.
 {
   "version": 1,
   "settings": {
-    "currency": "USD",
+    "currency": "CAD",
     "weekStart": 1,
     "lastBackupAt": null,
     "statsOrder": ["month", "running", "calendar", "period"],
@@ -129,8 +129,13 @@ The card order is yours: **Arrange** in the Stats header moves any card up or
 down, and the order is stored in `settings.statsOrder`. The category filter
 always stays on top, since it applies to every card.
 
-**Settings** — categories and budgets, week start, appearance, currency,
-export/import backup, storage status, clear-all behind a typed confirm.
+**Settings** — categories and budgets, week start, appearance, export/import
+backup, storage status, clear-all behind a typed confirm.
+
+**One currency: dollars.** Every amount renders as a bare `$` — never `CA$`,
+`US$` or a code — so output is identical whatever the phone's locale. `amount` is
+still integer cents, and `settings.currency` is retained only for schema
+compatibility (see the data contract); it is stored but no longer read.
 
 **Appearance** — Auto (follows the phone), Light, or Dark. The choice is stored in
 `settings.theme` and applied as `data-theme` on `<html>`; leaving it off is what

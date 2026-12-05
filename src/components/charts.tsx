@@ -42,7 +42,7 @@ function useWidth<T extends HTMLElement>(): {
 
 /* ─── cumulative area (this month) ────────────────────────────────────────── */
 
-export function CumulativeArea({ values, currency }: { values: number[]; currency: string }) {
+export function CumulativeArea({ values }: { values: number[] }) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const gradientId = `cum${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const height = 92;
@@ -100,7 +100,7 @@ export function CumulativeArea({ values, currency }: { values: number[]; currenc
           />
           <circle cx={px(count - 1)} cy={py(values[count - 1])} r={3.2} fill="var(--accent)" />
           <text x={2} y={10} fontSize={10} fill="var(--muted)">
-            {formatAxis(max, currency)}
+            {formatAxis(max)}
           </text>
         </svg>
       ) : (
@@ -121,12 +121,10 @@ export interface StackSeries {
 
 export function StackedCumulative({
   series,
-  currency,
   isolated,
   onIsolate,
 }: {
   series: StackSeries[];
-  currency: string;
   isolated: string | null;
   onIsolate: (id: string | null) => void;
 }) {
@@ -190,7 +188,7 @@ export function StackedCumulative({
             strokeWidth={1}
           />
           <text x={2} y={10} fontSize={10} fill="var(--muted)">
-            {formatAxis(max, currency)}
+            {formatAxis(max)}
           </text>
         </svg>
       ) : (
@@ -221,7 +219,7 @@ export function StackedCumulative({
 
 /* ─── per-day bars (arbitrary range) ──────────────────────────────────────── */
 
-export function DayBars({ buckets, currency }: { buckets: Bucket[]; currency: string }) {
+export function DayBars({ buckets }: { buckets: Bucket[] }) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const height = 74;
   const count = buckets.length;
@@ -267,7 +265,7 @@ export function DayBars({ buckets, currency }: { buckets: Bucket[]; currency: st
           );
         })}
         <text x={2} y={10} fontSize={10} fill="var(--muted)">
-          {formatAxis(max, currency)}
+          {formatAxis(max)}
         </text>
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>

@@ -15,9 +15,6 @@ const THEME_OPTIONS: ReadonlyArray<{ value: Theme; label: string }> = [
   { value: 'dark', label: 'Dark' },
 ];
 
-/** Display currency. Storage is always integer cents, so switching is lossless. */
-const CURRENCY_OPTIONS = ['CAD', 'USD', 'EUR', 'GBP', 'AUD', 'NZD', 'JPY', 'INR'] as const;
-
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const day = 86_400_000;
@@ -47,7 +44,6 @@ export function SettingsScreen() {
   const [confirmClear, setConfirmClear] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const currency = doc.settings.currency;
   const liveCount = doc.expenses.filter((e) => !e.deleted).length;
 
   useEffect(() => {
@@ -129,7 +125,7 @@ export function SettingsScreen() {
               </span>
               <span className="list-sub">
                 {category.budget
-                  ? `${formatCents(category.budget, currency)} / month`
+                  ? `${formatCents(category.budget)} / month`
                   : 'No budget'}
               </span>
             </span>
@@ -190,20 +186,9 @@ export function SettingsScreen() {
         <div className="list-item">
           <span className="list-label">
             <span className="list-title">Currency</span>
-            <span className="list-sub">Display only — amounts stay in cents</span>
+            <span className="list-sub">Amounts display in dollars</span>
           </span>
-          <select
-            className="select"
-            value={currency}
-            onChange={(e) => updateSettings({ currency: e.target.value })}
-            aria-label="Currency"
-          >
-            {CURRENCY_OPTIONS.map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </select>
+          <span className="muted">$</span>
         </div>
       </div>
 
