@@ -15,7 +15,7 @@ export interface Category {
 /** One logged expense. Amounts are integer cents. Dates are local calendar days. */
 export interface Expense {
   id: string;
-  /** Optional free-text label, e.g. "Coffee with Sam". */
+  /** Optional free-text label, shown in the log list. */
   title: string;
   /** POSITIVE integer cents. Never a float, never a timestamp. */
   amount: number;

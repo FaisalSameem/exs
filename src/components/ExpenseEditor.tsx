@@ -119,7 +119,7 @@ export function ExpenseEditor({
           className="input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Optional — e.g. Coffee with Sam"
+          placeholder="Optional"
           maxLength={120}
         />
       </label>
