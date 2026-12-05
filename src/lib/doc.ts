@@ -2,6 +2,13 @@
  * Document creation and sanitising. `sanitizeDoc` is the single boundary that
  * untrusted data passes through — both on boot from IndexedDB and on JSON
  * import — so nothing downstream has to defend itself against a malformed file.
+ *
+ * DATA CONTRACT: features may change the UI freely, but the shape of `Doc` is
+ * frozen. Fields may be *added* (optional, defaulted here when missing); existing
+ * fields must never be renamed, repurposed or dropped, because that would strand
+ * data already sitting on the phone. `scripts/fixtures/doc-v1.json` plus the
+ * contract assertions in `scripts/selftest.ts` enforce this, and CI runs them
+ * before deciding to deploy.
  */
 
 import type { Category, Doc, Expense, Settings, StatsBlock } from '../types';

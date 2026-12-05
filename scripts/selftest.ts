@@ -36,6 +36,7 @@ import {
 } from '../src/lib/stats';
 import { createInitialDoc, DEFAULT_STATS_ORDER, isCategoryNameTaken, sanitizeDoc } from '../src/lib/doc';
 import type { Category, Expense } from '../src/types';
+import fixture from './fixtures/doc-v1.json';
 
 // Declared locally so the suite needs no @types/node.
 declare const process: { exit(code: number): never };
@@ -360,6 +361,167 @@ check('name matching is case and space insensitive', isCategoryNameTaken(nameCas
 check('archived category does not reserve its name', isCategoryNameTaken(nameCases, 'Fun'), false);
 check('own name is allowed when editing', isCategoryNameTaken(nameCases, 'Food', 'n1'), false);
 check('blank names are never taken', isCategoryNameTaken(nameCases, '   '), false);
+
+/* ── data contract ─────────────────────────────────────────────────────────
+ *
+ * These assertions are the guard rail for the stored document format. A change
+ * that renames a field, changes its units, or drops one from the output fails
+ * here — and because CI runs this suite before the deploy job, such a change
+ * cannot reach the phone.
+ *
+ * The rule is *additive only*: new fields are allowed (they get a default when
+ * missing), removing or repurposing an existing one is not.
+ */
+
+const EXPENSE_KEYS = [
+  'id',
+  'title',
+  'amount',
+  'cat',
+  'date',
+  'createdAt',
+  'updatedAt',
+  'deleted',
+] as const;
+const CATEGORY_KEYS = ['id', 'name', 'color', 'icon', 'budget', 'archived', 'createdAt'] as const;
+const SETTINGS_KEYS = ['currency', 'weekStart', 'lastBackupAt', 'statsOrder', 'theme'] as const;
+
+function missingKeys(record: object, required: readonly string[]): string[] {
+  return required.filter((key) => !(key in record));
+}
+
+// A document as written by this version, restored through the same path the app
+// uses on boot. Every field must come back unchanged.
+const restored = sanitizeDoc(fixture);
+
+check(
+  'contract: expense ids survive a round trip',
+  restored.expenses.map((e) => e.id),
+  fixture.expenses.map((e) => e.id),
+);
+check(
+  'contract: amounts survive as integer cents',
+  restored.expenses.map((e) => e.amount),
+  fixture.expenses.map((e) => e.amount),
+);
+check(
+  'contract: dates survive byte for byte',
+  restored.expenses.map((e) => e.date),
+  fixture.expenses.map((e) => e.date),
+);
+check(
+  'contract: titles survive (including empty)',
+  restored.expenses.map((e) => e.title),
+  fixture.expenses.map((e) => e.title),
+);
+check(
+  'contract: tombstones survive',
+  restored.expenses.map((e) => e.deleted),
+  fixture.expenses.map((e) => e.deleted),
+);
+check(
+  'contract: category ids survive',
+  restored.categories.map((c) => c.id),
+  fixture.categories.map((c) => c.id),
+);
+check(
+  'contract: budgets survive, including null',
+  restored.categories.map((c) => c.budget),
+  fixture.categories.map((c) => c.budget),
+);
+check(
+  'contract: archived flags survive',
+  restored.categories.map((c) => c.archived),
+  fixture.categories.map((c) => c.archived),
+);
+check('contract: currency survives', restored.settings.currency, fixture.settings.currency);
+check('contract: weekStart survives', restored.settings.weekStart, fixture.settings.weekStart);
+check(
+  'contract: lastBackupAt survives',
+  restored.settings.lastBackupAt,
+  fixture.settings.lastBackupAt,
+);
+check('contract: statsOrder survives', restored.settings.statsOrder, fixture.settings.statsOrder);
+check('contract: theme survives', restored.settings.theme, fixture.settings.theme);
+check('contract: version stays 1', restored.version, 1);
+
+check(
+  'contract: reading is idempotent',
+  JSON.stringify(sanitizeDoc(restored)) === JSON.stringify(restored),
+  true,
+);
+
+// No record may lose a required field. Extra fields are fine — this is a
+// superset check so additive changes keep passing.
+check(
+  'contract: expenses keep every required field',
+  restored.expenses.flatMap((e) => missingKeys(e, EXPENSE_KEYS)),
+  [],
+);
+check(
+  'contract: categories keep every required field',
+  restored.categories.flatMap((c) => missingKeys(c, CATEGORY_KEYS)),
+  [],
+);
+check('contract: settings keep every required field', missingKeys(restored.settings, SETTINGS_KEYS), []);
+
+check(
+  'contract: every amount is an integer',
+  restored.expenses.every((e) => Number.isInteger(e.amount)),
+  true,
+);
+check(
+  'contract: every date is a real calendar day',
+  restored.expenses.every((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && isISODate(e.date)),
+  true,
+);
+
+// A future version adding a field must not be fatal for this one.
+const withExtraField = sanitizeDoc({
+  ...fixture,
+  expenses: [{ ...fixture.expenses[0], note: 'a field from a later version' }],
+});
+check('contract: unknown fields do not reduce the record count', withExtraField.expenses.length, 1);
+check(
+  'contract: known fields survive next to unknown ones',
+  withExtraField.expenses[0].amount,
+  fixture.expenses[0].amount,
+);
+
+// A document claiming a newer schema still has to be readable.
+const newerVersion = sanitizeDoc({ ...fixture, version: 2 });
+check(
+  'contract: a doc from a newer version still reads',
+  newerVersion.expenses.length,
+  fixture.expenses.length,
+);
+
+// Being total matters more than being strict: the app must boot on anything.
+const hostileInputs: unknown[] = [
+  null,
+  undefined,
+  0,
+  Number.NaN,
+  '',
+  'doc',
+  true,
+  [],
+  [1, 2, 3],
+  { expenses: 'nope' },
+  { categories: {} },
+  { settings: [] },
+  { version: 'x', expenses: [null, {}, { id: 'x' }] },
+  { categories: [{ id: 'c', name: 'Ok', budget: Number.NaN }] },
+];
+const neverThrows = hostileInputs.every((input) => {
+  try {
+    const doc = sanitizeDoc(input);
+    return doc.version === 1 && Array.isArray(doc.categories) && Array.isArray(doc.expenses);
+  } catch {
+    return false;
+  }
+});
+check('contract: sanitising hostile input never throws and always yields a Doc', neverThrows, true);
 
 /* ── report ───────────────────────────────────────────────────────────────── */
 

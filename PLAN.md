@@ -42,6 +42,39 @@ off-by-one-day bugs in expense apps; storing the day avoids the whole class.
 **Soft deletes.** Expenses carry `deleted: true` rather than being spliced out,
 so a deletion can't resurrect from an older backup.
 
+## Data contract — the one thing that must not break
+
+The stored document is the only copy of the data. Features may change the UI
+freely, but the shape of `Doc` is frozen:
+
+> **Adding is allowed. Renaming, repurposing or removing is not.**
+
+- **`amount` is always an integer number of cents.** Never dollars, never a float.
+- **`date` is always a local calendar day, `YYYY-MM-DD`.** Never a timestamp.
+- **`id` values are opaque strings** that never change once assigned.
+- **`deleted` is a tombstone**, not a removal — deleted rows stay in the array.
+- **Field names and meanings never change.** If the meaning has to change, add a
+  new field and keep reading the old one.
+- **New fields are additive and optional.** `sanitizeDoc()` fills a default when
+  one is missing, which is how `statsOrder` and `theme` were added to existing
+  data with no migration.
+- **`version: 1`** only increments alongside a real migration that reads the old
+  shape and writes the new one.
+- **`sanitizeDoc()` never throws and is idempotent.** It is the single boundary
+  untrusted data crosses, on boot and on JSON import alike.
+
+This is enforced rather than merely documented. `scripts/fixtures/doc-v1.json` is
+a frozen sample of real data, and `npm run selftest` asserts that it round-trips
+with every field intact, that no required key disappears, that amounts stay
+integers, that dates stay real calendar days, and that hostile input never
+throws. Because the CI workflow runs that suite **before** the deploy job, a
+change that could no longer read existing data fails the build and never reaches
+the phone.
+
+One consequence worth knowing: unknown fields are dropped on write. If a future
+version adds a field and you then roll back to this one, that field is lost on
+the next save — the known data is untouched.
+
 ## Data model
 
 ```jsonc

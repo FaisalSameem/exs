@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "settings": {
+    "currency": "USD",
+    "weekStart": 1,
+    "lastBackupAt": "2026-12-01T09:15:00.000Z",
+    "statsOrder": ["period", "month", "calendar", "running"],
+    "theme": "dark"
+  },
+  "categories": [
+    {
+      "id": "c_bills",
+      "name": "Bills",
+      "color": "#a855f7",
+      "icon": "🧾",
+      "budget": 30000,
+      "archived": false,
+      "createdAt": "2026-01-04T10:00:00.000Z"
+    },
+    {
+      "id": "c_food",
+      "name": "Food",
+      "color": "#f97316",
+      "icon": "🍔",
+      "budget": 45000,
+      "archived": false,
+      "createdAt": "2026-01-04T10:00:00.000Z"
+    },
+    {
+      "id": "c_coffee",
+      "name": "Coffee",
+      "color": "#64748b",
+      "icon": "☕",
+      "budget": null,
+      "archived": true,
+      "createdAt": "2026-02-11T08:30:00.000Z"
+    }
+  ],
+  "expenses": [
+    {
+      "id": "e_electricity",
+      "title": "Electricity",
+      "amount": 9250,
+      "cat": "c_bills",
+      "date": "2026-11-08",
+      "createdAt": "2026-11-08T18:22:04.000Z",
+      "updatedAt": "2026-11-08T18:22:04.000Z",
+      "deleted": false
+    },
+    {
+      "id": "e_untitled",
+      "title": "",
+      "amount": 450,
+      "cat": "c_food",
+      "date": "2026-12-01",
+      "createdAt": "2026-12-01T07:05:41.000Z",
+      "updatedAt": "2026-12-01T07:05:41.000Z",
+      "deleted": false
+    },
+    {
+      "id": "e_leap_day",
+      "title": "Leap day coffee",
+      "amount": 375,
+      "cat": "c_coffee",
+      "date": "2024-02-29",
+      "createdAt": "2024-02-29T09:12:00.000Z",
+      "updatedAt": "2024-02-29T09:12:00.000Z",
+      "deleted": false
+    },
+    {
+      "id": "e_tombstone",
+      "title": "Deleted by mistake",
+      "amount": 1999,
+      "cat": "c_food",
+      "date": "2026-12-03",
+      "createdAt": "2026-12-03T12:00:00.000Z",
+      "updatedAt": "2026-12-03T12:40:00.000Z",
+      "deleted": true
+    },
+    {
+      "id": "e_year_boundary",
+      "title": "Year boundary",
+      "amount": 100000,
+      "cat": "c_bills",
+      "date": "2025-12-31",
+      "createdAt": "2025-12-31T23:58:00.000Z",
+      "updatedAt": "2025-12-31T23:58:00.000Z",
+      "deleted": false
+    }
+  ]
+}
