@@ -92,6 +92,33 @@ export async function clearStorage(): Promise<void> {
   await Promise.allSettled([writeKey(KEY_DOC, undefined), writeKey(KEY_PREV, undefined)]);
 }
 
+/* ── backup credentials ───────────────────────────────────────────────────────
+ * Kept in their own slot, deliberately OUTSIDE the document: anything inside the
+ * document would be copied into every manual export and every cloud backup, which
+ * is the one way this feature could leak a write token.
+ */
+
+const KEY_BACKUP = 'backup';
+
+export interface StoredBackupTarget {
+  repo: string;
+  token: string;
+}
+
+export async function loadBackupTarget(): Promise<StoredBackupTarget | null> {
+  try {
+    const stored = await readKey<StoredBackupTarget>(KEY_BACKUP);
+    if (!stored || typeof stored.repo !== 'string' || typeof stored.token !== 'string') return null;
+    return stored;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveBackupTarget(target: StoredBackupTarget | null): Promise<void> {
+  await writeKey(KEY_BACKUP, target ?? undefined);
+}
+
 export interface StorageInfo {
   persisted: boolean;
   usage: number | null;

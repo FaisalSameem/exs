@@ -207,6 +207,63 @@ check('add category row present', (document.body.textContent ?? '').includes('Ad
 check('export row present', (document.body.textContent ?? '').includes('Export backup'));
 check('storage row present', (document.body.textContent ?? '').includes('Storage'));
 
+/* ── cloud backup ─────────────────────────────────────────────────────────── */
+
+check(
+  'the quick-backup control sits in the settings header',
+  count('.screen-head [data-quick-backup]') === 1,
+  String(count('.screen-head [data-quick-backup]')),
+);
+check(
+  'cloud setup lives in the data section',
+  count('[data-cloud-setup]') === 1,
+  String(count('[data-cloud-setup]')),
+);
+check('no sheet is open yet', count('[data-backup-test]') === 0, String(count('[data-backup-test]')));
+
+// The invariant from the plan: with nothing configured there is no destination,
+// so the header button must fall back to opening setup and touch no network.
+let backupRequests = 0;
+const realFetch = globalThis.fetch;
+(globalThis as { fetch: unknown }).fetch = async () => {
+  backupRequests += 1;
+  throw new Error('network used without configuration');
+};
+await click('[data-quick-backup]');
+await settle(140);
+(globalThis as { fetch: unknown }).fetch = realFetch;
+
+check('quick backup with no configuration makes no request', backupRequests === 0, `${backupRequests}`);
+check(
+  'quick backup with no configuration opens setup instead',
+  count('[data-backup-test]') === 1,
+  String(count('[data-backup-test]')),
+);
+check(
+  'a fresh install has no backup target',
+  (document.body.textContent ?? '').includes('Not configured'),
+  'no status line',
+);
+
+await click('.sheet .icon-btn');
+await settle(80);
+check(
+  'the backup sheet closes',
+  count('[data-backup-test]') === 0,
+  String(count('[data-backup-test]')),
+);
+
+// The Data row is the other way in.
+await click('[data-cloud-setup]');
+await settle(120);
+check(
+  'the data row also opens setup',
+  count('[data-backup-test]') === 1,
+  String(count('[data-backup-test]')),
+);
+await click('.sheet .icon-btn');
+await settle(80);
+
 /* ── appearance toggle ───────────────────────────────────────────────────── */
 
 check(

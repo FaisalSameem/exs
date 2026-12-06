@@ -37,6 +37,14 @@ import {
 import { createInitialDoc, DEFAULT_STATS_ORDER, isCategoryNameTaken, sanitizeDoc } from '../src/lib/doc';
 import type { Category, Expense } from '../src/types';
 import fixture from './fixtures/doc-v1.json';
+import {
+  buildEnvelopeText,
+  downloadBackup,
+  parseBackupText,
+  testConnection,
+  uploadBackup,
+} from '../src/lib/backup';
+import type { Doc } from '../src/types';
 
 // Declared locally so the suite needs no @types/node.
 declare const process: { exit(code: number): never };
@@ -540,6 +548,129 @@ const neverThrows = hostileInputs.every((input) => {
   }
 });
 check('contract: sanitising hostile input never throws and always yields a Doc', neverThrows, true);
+
+/* ── cloud backup ─────────────────────────────────────────────────────────
+ *
+ * The envelope is what actually leaves the device, so it is checked the same way
+ * the stored document is: round-trip, tamper detection, and tolerance for the
+ * older bare-document export.
+ */
+
+const fixtureDoc = fixture as unknown as Doc;
+
+const envelopeText = await buildEnvelopeText(fixtureDoc, 'Test device');
+const parsedEnvelope = await parseBackupText(envelopeText);
+
+check('backup: the checksum verifies', parsedEnvelope.checksumVerified, true);
+check(
+  'backup: the document survives the envelope',
+  parsedEnvelope.doc.expenses.map((e) => e.id),
+  fixtureDoc.expenses.map((e) => e.id),
+);
+check('backup: exportedAt is recorded', typeof parsedEnvelope.exportedAt, 'string');
+check('backup: the device label is recorded', parsedEnvelope.deviceLabel, 'Test device');
+
+// A single changed amount must be caught before it can replace local data.
+const tampered = envelopeText.replace('"amount": 9250', '"amount": 9999');
+check('backup: tampering is detected', (await parseBackupText(tampered)).checksumVerified, false);
+
+// An export written before the envelope existed still restores.
+const fromBareDoc = await parseBackupText(JSON.stringify(fixture));
+check('backup: a bare document still restores', fromBareDoc.doc.expenses.length, fixtureDoc.expenses.length);
+check('backup: a bare document has no checksum', fromBareDoc.checksumVerified, false);
+check('backup: a bare document reports no timestamp', fromBareDoc.exportedAt, null);
+
+let formatErrorName = 'none';
+try {
+  await parseBackupText('this is not json');
+} catch (err) {
+  formatErrorName = (err as Error).constructor.name;
+}
+check('backup: invalid JSON is rejected', formatErrorName, 'BackupFormatError');
+
+// ── the invariant: no configuration means no network, ever ──────────────────
+let requestCount = 0;
+const countingFetch = (async () => {
+  requestCount++;
+  throw new Error('network must not be used without configuration');
+}) as unknown as typeof fetch;
+
+let noConfigMessage = '';
+try {
+  await uploadBackup(null, envelopeText, 'msg', countingFetch);
+} catch (err) {
+  noConfigMessage = (err as Error).message;
+}
+check('backup: writing without configuration is refused', noConfigMessage, 'No backup target configured.');
+check('backup: writing without configuration makes zero requests', requestCount, 0);
+
+requestCount = 0;
+try {
+  await testConnection(null, countingFetch);
+} catch {
+  // expected
+}
+check('backup: connection test without configuration makes zero requests', requestCount, 0);
+
+// ── the GitHub call shapes, against a stub ─────────────────────────────────
+
+function toB64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+const target = { repo: 'someone/exs-data', token: 'test-token' };
+
+// First backup: the file does not exist, so the write must not carry a sha.
+let lastPut: { content?: string; sha?: string; message?: string } | null = null;
+const createFetch = (async (_url: string, init?: RequestInit) => {
+  if (init?.method === 'PUT') {
+    lastPut = JSON.parse(String(init.body)) as typeof lastPut;
+    return new Response('{}', { status: 201 });
+  }
+  return new Response('', { status: 404 });
+}) as unknown as typeof fetch;
+
+await uploadBackup(target, envelopeText, 'first backup', createFetch);
+check('backup: the first write omits the sha', lastPut !== null && 'sha' in (lastPut as object), false);
+check(
+  'backup: the write carries the envelope',
+  lastPut !== null &&
+    new TextDecoder().decode(
+      Uint8Array.from(atob((lastPut as { content: string }).content), (c) => c.charCodeAt(0)),
+    ) === envelopeText,
+  true,
+);
+
+// Existing file: the sha from the read is echoed back, or GitHub rejects the write.
+const existingFetch = (async (_url: string, init?: RequestInit) => {
+  if (init?.method === 'PUT') {
+    lastPut = JSON.parse(String(init.body)) as typeof lastPut;
+    return new Response('{}', { status: 200 });
+  }
+  return new Response(JSON.stringify({ sha: 'abc123', content: toB64(envelopeText) }), {
+    status: 200,
+  });
+}) as unknown as typeof fetch;
+
+await uploadBackup(target, envelopeText, 'second backup', existingFetch);
+check('backup: a stale-proof sha is sent on update', (lastPut as { sha: string } | null)?.sha, 'abc123');
+
+const fromCloud = await downloadBackup(target, existingFetch);
+check('backup: download returns the document', fromCloud.doc.expenses.length, fixtureDoc.expenses.length);
+check('backup: download verifies the checksum', fromCloud.checksumVerified, true);
+
+// Connection check: identifies the token and reports whether a file already exists.
+const okFetch = (async (url: string) => {
+  if (url.endsWith('/user')) return new Response(JSON.stringify({ login: 'someone' }), { status: 200 });
+  return new Response('', { status: 404 });
+}) as unknown as typeof fetch;
+
+const connection = await testConnection(target, okFetch);
+check('backup: the connection test reports the token login', connection.login, 'someone');
+check('backup: the connection test reports a missing file', connection.fileExists, false);
 
 /* ── report ───────────────────────────────────────────────────────────────── */
 

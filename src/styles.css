@@ -467,6 +467,21 @@ h3 {
   background: var(--accent-soft);
 }
 
+/* The quick-backup control spins while a backup is in flight. */
+@keyframes exs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.icon-btn.is-busy svg {
+  animation: exs-spin 900ms linear infinite;
+}
+
+.icon-btn:disabled {
+  opacity: 0.6;
+}
+
 .chip {
   flex: none;
   display: inline-flex;

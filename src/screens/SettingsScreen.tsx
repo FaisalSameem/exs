@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Category, Theme } from '../types';
 import { useStore } from '../lib/store';
 import { formatCents } from '../lib/money';
+import { isBackupConfigured, runBackupNow } from '../lib/backup';
 import { readImportFile, shareDoc, type ImportPreview } from '../lib/exportImport';
 import { storageInfo, type StorageInfo } from '../lib/storage';
 import { CategoryEditor } from '../components/CategoryEditor';
+import { BackupSheet } from '../components/BackupSheet';
 import { Sheet } from '../components/Sheet';
 
 const BACKUP_STALE_DAYS = 14;
@@ -42,6 +44,10 @@ export function SettingsScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<ImportPreview | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickStatus, setQuickStatus] = useState<{ text: string; error: boolean } | null>(null);
+  const [hasBackupTarget, setHasBackupTarget] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const liveCount = doc.expenses.filter((e) => !e.deleted).length;
@@ -55,6 +61,44 @@ export function SettingsScreen() {
       cancelled = true;
     };
   }, []);
+
+  // Re-checked whenever the cloud sheet closes, so the row's subtitle reflects a
+  // target that was just saved or forgotten.
+  useEffect(() => {
+    let cancelled = false;
+    void isBackupConfigured().then((configured) => {
+      if (!cancelled) setHasBackupTarget(configured);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [backupOpen, doc.settings.lastBackupAt]);
+
+  /**
+   * The header button: back up immediately. When nothing is configured yet there
+   * is no destination to write to, so it opens the setup sheet instead — and
+   * makes no network request on the way.
+   */
+  async function handleQuickBackup() {
+    setQuickStatus(null);
+    setQuickBusy(true);
+    try {
+      if (!(await isBackupConfigured())) {
+        setBackupOpen(true);
+        return;
+      }
+      const { at } = await runBackupNow(doc);
+      updateSettings({ lastBackupAt: at });
+      setQuickStatus({ text: 'Backed up just now.', error: false });
+    } catch (err) {
+      setQuickStatus({
+        text: err instanceof Error ? err.message : 'Backup failed.',
+        error: true,
+      });
+    } finally {
+      setQuickBusy(false);
+    }
+  }
 
   const sortedCategories = [...doc.categories].sort((a, b) => {
     if (a.archived !== b.archived) return a.archived ? 1 : -1;
@@ -104,8 +148,41 @@ export function SettingsScreen() {
     <div className="screen">
       <div className="screen-head">
         <h1 className="h1">Settings</h1>
-        <span className="muted small">exs 1.0</span>
+        <div className="head-actions">
+          <span className="muted small">exs 1.0</span>
+          <button
+            className={`icon-btn${quickBusy ? ' is-busy' : ''}`}
+            data-quick-backup
+            onClick={handleQuickBackup}
+            disabled={quickBusy}
+            aria-label="Back up now"
+            title="Back up now"
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20.4 12a8.4 8.4 0 1 1-2.5-6" />
+              <path d="M20.4 4.6V10H15" />
+            </svg>
+          </button>
+        </div>
       </div>
+
+      {quickStatus ? (
+        quickStatus.error ? (
+          <div className="error">{quickStatus.text}</div>
+        ) : (
+          <div className="notice">{quickStatus.text}</div>
+        )
+      ) : null}
 
       {message ? <div className="notice">{message}</div> : null}
 
@@ -202,6 +279,18 @@ export function SettingsScreen() {
         </div>
       ) : null}
       <div className="list">
+        <button className="list-item" data-cloud-setup onClick={() => setBackupOpen(true)}>
+          <span className="row-icon">☁️</span>
+          <span className="list-label">
+            <span className="list-title">Cloud backup</span>
+            <span className="list-sub">
+              {hasBackupTarget
+                ? `Private repo · last backup ${relativeTime(lastBackup ?? '')}`
+                : 'Not set up — add a private repo and token'}
+            </span>
+          </span>
+          <span className="muted">›</span>
+        </button>
         <button className="list-item" onClick={handleExport} disabled={busy !== null}>
           <span className="row-icon">⬇</span>
           <span className="list-label">
@@ -284,6 +373,8 @@ export function SettingsScreen() {
           onClose={() => setEditing(null)}
         />
       ) : null}
+
+      {backupOpen ? <BackupSheet onClose={() => setBackupOpen(false)} /> : null}
 
       {pendingImport ? (
         <Sheet
