@@ -36,6 +36,7 @@ export function LogScreen() {
   const [fromDate, setFromDate] = useState(() => startOfMonth(todayISO()));
   const [toDate, setToDate] = useState(() => todayISO());
   const [catFilter, setCatFilter] = useState<Set<string>>(() => new Set());
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [editor, setEditor] = useState<EditorState | null>(null);
 
   const today = todayISO();
@@ -109,10 +110,33 @@ export function LogScreen() {
     <div className="screen">
       <div className="screen-head">
         <h1 className="h1">Expenses</h1>
-        <span className="muted small">
-          {hasFilters ? `${filtered.length} of ${totalCount}` : `${totalCount}`}{' '}
-          {totalCount === 1 ? 'entry' : 'entries'}
-        </span>
+        <div className="head-actions">
+          <span className="muted small">
+            {hasFilters ? `${filtered.length} of ${totalCount}` : `${totalCount}`}{' '}
+            {totalCount === 1 ? 'entry' : 'entries'}
+          </span>
+          {totalCount > 0 ? (
+            <button
+              className={`icon-btn${filtersOpen || hasFilters ? ' is-active' : ''}`}
+              data-filter-toggle
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              aria-label={filtersOpen ? 'Hide filters' : 'Show filters'}
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M3 5h18l-7 8v6l-4-2v-4L3 5z" strokeLinejoin="round" />
+              </svg>
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {totalCount > 0 ? (
@@ -138,7 +162,7 @@ export function LogScreen() {
         </div>
       ) : null}
 
-      {totalCount > 0 ? (
+      {totalCount > 0 && filtersOpen ? (
         <div className="filters">
           <div className="chips-scroll">
             {DATE_FILTERS.map((option) => (

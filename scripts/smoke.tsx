@@ -146,7 +146,11 @@ await settle(120);
 check('two expenses logged', count('.row-item') === 2, String(count('.row-item')));
 check('two day groups', count('.day-group') === 2, String(count('.day-group')));
 
-/* ── log filters ─────────────────────────────────────────────────────────── */
+/* ── log filters, behind a toggle ────────────────────────────────────────── */
+
+check('filter panel hidden by default', count('[data-cat-filter]') === 0, String(count('[data-cat-filter]')));
+await click('[data-filter-toggle]');
+check('filter toggle reveals the panel', count('[data-cat-filter]') > 0, String(count('[data-cat-filter]')));
 
 await clickByLabel('[data-cat-filter]', 'Food');
 check('category filter narrows the list', count('.row-item') === 0, String(count('.row-item')));

@@ -455,6 +455,18 @@ h3 {
   gap: 6px;
 }
 
+/* Count plus the filter toggle, kept together on the right of a screen head. */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn.is-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .chip {
   flex: none;
   display: inline-flex;

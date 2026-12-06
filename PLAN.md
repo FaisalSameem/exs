@@ -116,12 +116,13 @@ duplicate ids and invalid dates are dropped or repaired there.
 ## Screens
 
 **Log** — day-grouped list, newest first, sticky date headers with day totals.
-Search by title or category, filter by date (All time / This month / Last month /
-custom range) and by category chips; the header shows `shown of total` while a
-filter is active, and the empty state offers Clear filters. Tap a row to edit; `+`
-to add. Amount → title → category → date, in that order, with the last-used
-category preselected. No field is auto-focused, so the keyboard only appears when
-you tap one.
+Search by title or category. Filters live behind a funnel button in the header so
+they cost one icon of space, not two rows: date (All time / This month / Last
+month / custom range) and category chips. The header shows `shown of total` while
+a filter is active, the funnel turns accent-coloured, and the empty state offers
+Clear filters. Tap a row to edit; `+` to add. Amount → title → category → date, in
+that order, with the last-used category preselected. No field is auto-focused, so
+the keyboard only appears when you tap one.
 
 **Stats** — four stacked cards, only the category filter is global:
 
