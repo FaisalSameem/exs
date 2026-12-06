@@ -107,7 +107,6 @@ export function ExpenseEditor({
             if (e.key === 'Enter') submit();
           }}
           inputMode="decimal"
-          autoFocus
           placeholder="0.00"
           aria-label="Amount"
         />

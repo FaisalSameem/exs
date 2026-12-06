@@ -83,7 +83,6 @@ export function CategoryEditor({
           }}
           placeholder="e.g. Groceries"
           maxLength={40}
-          autoFocus
         />
       </label>
 
