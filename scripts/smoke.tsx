@@ -234,7 +234,7 @@ check(
 
 /* ── reordering the stats cards ──────────────────────────────────────────── */
 
-check('first card starts as This month', text('.card-title') === 'This month', text('.card-title'));
+check('first card starts as Budgets', text('.card-title') === 'Budgets', text('.card-title'));
 
 await click('.screen-head .chip');
 await settle(100);
@@ -244,7 +244,7 @@ check(
   String(count('.sheet .list-item')),
 );
 
-await click('[aria-label="Move This month down"]');
+await click('[aria-label="Move Budgets down"]');
 await settle(120);
 check(
   'order changed after moving a card',

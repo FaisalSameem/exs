@@ -62,6 +62,11 @@ freely, but the shape of `Doc` is frozen:
   shape and writes the new one.
 - **`sanitizeDoc()` never throws and is idempotent.** It is the single boundary
   untrusted data crosses, on boot and on JSON import alike.
+- **Enumerated *values* may be remapped; fields may not.** When the old "month"
+  stats card was folded into budgets, `statsOrder` entries of `month` were
+  rewritten to `budgets` (`LEGACY_STATS_BLOCKS` in `doc.ts`) so a saved order
+  survived intact. Unknown values are dropped rather than crashing — that is
+  validation inside a field, not a schema change.
 
 This is enforced rather than merely documented. `scripts/fixtures/doc-v1.json` is
 a frozen sample of real data, and `npm run selftest` asserts that it round-trips
@@ -84,7 +89,7 @@ the next save — the known data is untouched.
     "currency": "CAD",
     "weekStart": 1,
     "lastBackupAt": null,
-    "statsOrder": ["month", "running", "calendar", "period"],
+    "statsOrder": ["budgets", "running", "calendar", "period"],
     "theme": "system"
   },
   "categories": [
@@ -114,16 +119,21 @@ duplicate ids and invalid dates are dropped or repaired there.
 Search by title or category. Tap a row to edit; `+` to add. Amount → title →
 category → date, in that order, with the last-used category preselected.
 
-**Stats** — four stacked blocks, only the category filter is global:
+**Stats** — four stacked cards, only the category filter is global:
 
-1. **This month** — running total, cumulative area chart, and budget rows
-   (spent / budget, remaining, bar that turns amber at 90% and red when over).
+1. **Budgets** — spent / budget per category with what's left and a bar that goes
+   amber at 90% and red when over. The card only appears once at least one budget
+   exists (or one is selected by the category filter).
 2. **Running totals by category** — stacked cumulative area for the month, tap
    the legend to isolate a category.
 3. **Calendar** — month grid shaded by daily spend, quantile-scaled so one big
    purchase doesn't wash out the rest. Tap a day for its expenses.
-4. **Period** — presets, custom range, entries, averages, biggest expense, daily
-   bars, previous-period comparison, category breakdown.
+4. **Period** — presets (This week, Last month, This month, …, Custom), entries,
+   averages, biggest expense, daily bars, previous-period comparison, category
+   breakdown. The month total lives here rather than in a separate card.
+
+There is deliberately no standalone "this month" card: Period already has a This
+month preset, so a second card repeating it was redundant.
 
 The card order is yours: **Arrange** in the Stats header moves any card up or
 down, and the order is stored in `settings.statsOrder`. The category filter

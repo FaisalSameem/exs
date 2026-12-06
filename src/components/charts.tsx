@@ -4,7 +4,7 @@
  * on the same CSS variables as the rest of the app.
  */
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { WeekStart } from '../lib/dates';
 import { eachDay, firstOfNextMonth, formatDayShort, weekdayIndex } from '../lib/dates';
 import { formatAxis, formatCents } from '../lib/money';
@@ -38,76 +38,6 @@ function useWidth<T extends HTMLElement>(): {
   }, []);
 
   return { ref, width };
-}
-
-/* ─── cumulative area (this month) ────────────────────────────────────────── */
-
-export function CumulativeArea({ values }: { values: number[] }) {
-  const { ref, width } = useWidth<HTMLDivElement>();
-  const gradientId = `cum${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const height = 92;
-  const count = values.length;
-  const max = niceMax(Math.max(0, ...values));
-  const hasData = max > 0 && count > 0 && width > 0;
-
-  const px = (i: number) => (count <= 1 ? width : (i / (count - 1)) * width);
-  const py = (v: number) => height - (v / max) * height;
-
-  let line = '';
-  if (hasData) {
-    line = values
-      .map((v, i) => `${i === 0 ? 'M' : 'L'}${px(i).toFixed(1)},${py(v).toFixed(1)}`)
-      .join(' ');
-  }
-
-  return (
-    <div ref={ref} style={{ marginTop: 10 }}>
-      {hasData ? (
-        <svg
-          className="chart"
-          width={width}
-          height={height}
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label="Cumulative spending this month"
-        >
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-          {[0.33, 0.66].map((f) => (
-            <line
-              key={f}
-              x1={0}
-              x2={width}
-              y1={height * f}
-              y2={height * f}
-              stroke="var(--border)"
-              strokeWidth={1}
-              strokeDasharray="2 4"
-            />
-          ))}
-          <path d={`${line} L${width},${height} L0,${height} Z`} fill={`url(#${gradientId})`} />
-          <path
-            d={line}
-            fill="none"
-            stroke="var(--accent)"
-            strokeWidth={2.2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-          <circle cx={px(count - 1)} cy={py(values[count - 1])} r={3.2} fill="var(--accent)" />
-          <text x={2} y={10} fontSize={10} fill="var(--muted)">
-            {formatAxis(max)}
-          </text>
-        </svg>
-      ) : (
-        <div className="chart-empty">Nothing logged yet this month</div>
-      )}
-    </div>
-  );
 }
 
 /* ─── stacked cumulative by category (this month) ─────────────────────────── */

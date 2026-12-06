@@ -277,7 +277,7 @@ check(
 );
 check('seed is empty of expenses', seeded.expenses.length, 0);
 check('default stats order', seeded.settings.statsOrder, [
-  'month',
+  'budgets',
   'running',
   'calendar',
   'period',
@@ -324,13 +324,18 @@ const emptyDoc = (settings: unknown) => sanitizeDoc({ categories: [], expenses: 
 check('statsOrder defaults when absent', emptyDoc({}).settings.statsOrder, DEFAULT_STATS_ORDER);
 check(
   'statsOrder keeps a custom head and appends the rest',
-  emptyDoc({ statsOrder: ['period', 'month'] }).settings.statsOrder,
-  ['period', 'month', 'running', 'calendar'],
+  emptyDoc({ statsOrder: ['period', 'calendar'] }).settings.statsOrder,
+  ['period', 'calendar', 'budgets', 'running'],
 );
 check(
   'statsOrder drops duplicates and unknown ids',
   emptyDoc({ statsOrder: ['calendar', 'calendar', 'nope', 42] }).settings.statsOrder,
-  ['calendar', 'month', 'running', 'period'],
+  ['calendar', 'budgets', 'running', 'period'],
+);
+check(
+  'the retired "month" card id maps to budgets and keeps its slot',
+  emptyDoc({ statsOrder: ['month', 'running', 'calendar', 'period'] }).settings.statsOrder,
+  ['budgets', 'running', 'calendar', 'period'],
 );
 check(
   'statsOrder survives a non-array',
@@ -338,9 +343,14 @@ check(
   DEFAULT_STATS_ORDER,
 );
 check(
-  'a full statsOrder is preserved verbatim',
+  'a legacy order with month last keeps budgets last',
   emptyDoc({ statsOrder: ['period', 'calendar', 'running', 'month'] }).settings.statsOrder,
-  ['period', 'calendar', 'running', 'month'],
+  ['period', 'calendar', 'running', 'budgets'],
+);
+check(
+  'a full statsOrder is preserved verbatim',
+  emptyDoc({ statsOrder: ['period', 'calendar', 'budgets', 'running'] }).settings.statsOrder,
+  ['period', 'calendar', 'budgets', 'running'],
 );
 
 /* ── appearance ───────────────────────────────────────────────────────────── */
@@ -443,7 +453,13 @@ check(
   restored.settings.lastBackupAt,
   fixture.settings.lastBackupAt,
 );
-check('contract: statsOrder survives', restored.settings.statsOrder, fixture.settings.statsOrder);
+// The fixture predates the "month" card being folded into budgets. Old data must
+// still read; the retired id is remapped rather than dropped, so ordering is kept.
+check(
+  'contract: legacy statsOrder ids are remapped, not lost',
+  restored.settings.statsOrder,
+  ['period', 'budgets', 'calendar', 'running'],
+);
 check('contract: theme survives', restored.settings.theme, fixture.settings.theme);
 check('contract: version stays 1', restored.version, 1);
 

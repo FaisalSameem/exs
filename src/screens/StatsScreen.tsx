@@ -28,7 +28,6 @@ import {
   byCategories,
   categoryTotals,
   comparePeriods,
-  cumulative,
   cumulativeByCategory,
   dailyPoints,
   heatThresholds,
@@ -39,13 +38,13 @@ import {
   sumCents,
   type BudgetRow,
 } from '../lib/stats';
-import { CumulativeArea, DayBars, MonthHeatmap, StackedCumulative } from '../components/charts';
+import { DayBars, MonthHeatmap, StackedCumulative } from '../components/charts';
 import { Sheet } from '../components/Sheet';
 import { ExpenseEditor } from '../components/ExpenseEditor';
 import { cx } from '../lib/util';
 
 const BLOCK_LABELS: Record<StatsBlock, string> = {
-  month: 'This month',
+  budgets: 'Budgets',
   running: 'Running totals by category',
   calendar: 'Calendar',
   period: 'Period analysis',
@@ -75,10 +74,6 @@ function BudgetLine({ row }: { row: BudgetRow }) {
       </span>
     </div>
   );
-}
-
-function avgOfMonth(total: number, dayOfMonth: number): number {
-  return Math.round(total / Math.max(1, dayOfMonth));
 }
 
 export function StatsScreen() {
@@ -112,13 +107,11 @@ export function StatsScreen() {
   const filterIds = catFilter.size > 0 ? catFilter : null;
   const filtered = useMemo(() => byCategories(all, filterIds), [all, filterIds]);
 
-  /* ── block 1: this month + budgets ─────────────────────────────────────── */
+  /* ── shared by the budgets and running-totals cards ────────────────────── */
 
   const monthRange = useMemo(() => monthToDate(today), [today]);
   const monthList = useMemo(() => inRange(filtered, monthRange), [filtered, monthRange]);
-  const monthTotal = sumCents(monthList);
   const monthPoints = useMemo(() => dailyPoints(monthList, monthRange), [monthList, monthRange]);
-  const monthCumulative = useMemo(() => cumulative(monthPoints), [monthPoints]);
   const monthSpent = useMemo(() => spentByCategory(monthList), [monthList]);
 
   const budgets = useMemo(() => {
@@ -224,43 +217,26 @@ export function StatsScreen() {
     );
   }
 
-  const dayOfMonth = Number(today.slice(8));
   const canGoForward = calMonth < startOfMonth(today);
 
   const blocks: Record<StatsBlock, ReactNode> = {
-    /* block 1 ── this month */
-    month: (
-      <section className="card" key="month">
-        <div className="card-head">
-          <span className="card-title">This month</span>
-          <span className="muted small">{monthLabel(today)}</span>
-        </div>
-        <div className="big-amount">{formatCents(monthTotal)}</div>
-        <div className="muted small">
-          {monthList.length} {monthList.length === 1 ? 'expense' : 'expenses'} over {dayOfMonth}{' '}
-          {dayOfMonth === 1 ? 'day' : 'days'} ·{' '}
-          {formatCents(avgOfMonth(monthTotal, dayOfMonth))}/day
-        </div>
-
-        <CumulativeArea values={monthCumulative} />
-
-        {budgets.length > 0 ? (
-          <div style={{ marginTop: 14 }}>
-            <div className="card-head" style={{ marginBottom: 2 }}>
-              <span className="card-title">Budgets</span>
-              <span className="muted small">
-                {budgetLeft >= 0
-                  ? `${formatCents(budgetLeft)} left of ${formatCents(budgetTotal)}`
-                  : `${formatCents(-budgetLeft)} over`}
-              </span>
-            </div>
-            {budgets.map((row) => (
-              <BudgetLine key={row.cat.id} row={row} />
-            ))}
+    /* block 1 ── budgets (only rendered when at least one budget is in play) */
+    budgets:
+      budgets.length > 0 ? (
+        <section className="card" key="budgets">
+          <div className="card-head">
+            <span className="card-title">Budgets</span>
+            <span className="muted small">
+              {budgetLeft >= 0
+                ? `${formatCents(budgetLeft)} left of ${formatCents(budgetTotal)}`
+                : `${formatCents(-budgetLeft)} over`}
+            </span>
           </div>
-        ) : null}
-      </section>
-    ),
+          {budgets.map((row) => (
+            <BudgetLine key={row.cat.id} row={row} />
+          ))}
+        </section>
+      ) : null,
 
     /* block 2 ── running totals by category */
     running: (

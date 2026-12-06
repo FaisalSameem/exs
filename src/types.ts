@@ -29,8 +29,8 @@ export interface Expense {
   deleted: boolean;
 }
 
-/** The four cards on the stats screen, in a user-reorderable order. */
-export type StatsBlock = 'month' | 'running' | 'calendar' | 'period';
+/** The cards on the stats screen, in a user-reorderable order. */
+export type StatsBlock = 'budgets' | 'running' | 'calendar' | 'period';
 
 /** Appearance preference. 'system' tracks the OS setting. */
 export type Theme = 'system' | 'light' | 'dark';

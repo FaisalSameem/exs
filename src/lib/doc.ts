@@ -33,11 +33,11 @@ const DEFAULT_SETTINGS: Settings = {
   currency: 'CAD',
   weekStart: 1,
   lastBackupAt: null,
-  statsOrder: ['month', 'running', 'calendar', 'period'],
+  statsOrder: ['budgets', 'running', 'calendar', 'period'],
   theme: 'system',
 };
 
-export const DEFAULT_STATS_ORDER: StatsBlock[] = ['month', 'running', 'calendar', 'period'];
+export const DEFAULT_STATS_ORDER: StatsBlock[] = ['budgets', 'running', 'calendar', 'period'];
 
 /**
  * Deliberately short: three categories to start with. Anything else is easier to
@@ -84,15 +84,23 @@ export function isCategoryNameTaken(
   );
 }
 
+/**
+ * Retired block ids mapped to their replacement. The old "this month" card was
+ * folded into "period" (which has a This month preset) — budgets, which used to
+ * live inside it, is now its own card. Documents saved before the change keep
+ * their ordering.
+ */
+const LEGACY_STATS_BLOCKS: Record<string, StatsBlock> = { month: 'budgets' };
+
 /** Keep known block ids, drop duplicates/unknowns, append anything missing. */
 function sanitizeStatsOrder(raw: unknown): StatsBlock[] {
   const known = new Set<string>(DEFAULT_STATS_ORDER);
   const order: StatsBlock[] = [];
   if (Array.isArray(raw)) {
     for (const value of raw) {
-      if (typeof value === 'string' && known.has(value) && !order.includes(value as StatsBlock)) {
-        order.push(value as StatsBlock);
-      }
+      if (typeof value !== 'string') continue;
+      const id = LEGACY_STATS_BLOCKS[value] ?? value;
+      if (known.has(id) && !order.includes(id as StatsBlock)) order.push(id as StatsBlock);
     }
   }
   for (const id of DEFAULT_STATS_ORDER) {
