@@ -103,6 +103,16 @@ body {
   padding: 0;
 }
 
+/*
+ * Suppresses Chrome's pull-to-refresh in the installed PWA (and the overscroll
+ * glow). It has to sit on the ROOT element: overscroll-behavior on <body> only
+ * governs body's own box and does not propagate to the viewport, which is the
+ * scroller that actually rubber-bands.
+ */
+html {
+  overscroll-behavior-y: none;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -110,7 +120,6 @@ body {
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-  overscroll-behavior-y: none;
 }
 
 [hidden] {
