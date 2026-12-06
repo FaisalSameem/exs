@@ -448,6 +448,13 @@ h3 {
   display: none;
 }
 
+/* Stacked filter rows on the log screen (date, then category). */
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .chip {
   flex: none;
   display: inline-flex;

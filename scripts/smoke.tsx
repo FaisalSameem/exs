@@ -42,6 +42,18 @@ async function click(selector: string): Promise<void> {
   });
 }
 
+/** Click the first element matching `selector` whose text contains `label`. */
+async function clickByLabel(selector: string, label: string): Promise<void> {
+  const element = Array.from(document.querySelectorAll(selector)).find((node) =>
+    (node.textContent ?? '').trim().includes(label),
+  );
+  if (!element) throw new Error(`no "${selector}" matching "${label}"`);
+  await act(async () => {
+    (element as HTMLElement).click();
+    await Promise.resolve();
+  });
+}
+
 /** Set an input's value the way React's synthetic events expect. */
 async function fillElement(input: HTMLInputElement, value: string): Promise<void> {
   await act(async () => {
@@ -133,6 +145,27 @@ await settle(120);
 
 check('two expenses logged', count('.row-item') === 2, String(count('.row-item')));
 check('two day groups', count('.day-group') === 2, String(count('.day-group')));
+
+/* ── log filters ─────────────────────────────────────────────────────────── */
+
+await clickByLabel('[data-cat-filter]', 'Food');
+check('category filter narrows the list', count('.row-item') === 0, String(count('.row-item')));
+check('filtered empty state explains itself', text('.empty h3') === 'Nothing matches', text('.empty h3'));
+check(
+  'header counts filtered against total',
+  text('.screen-head .muted').includes('of'),
+  text('.screen-head .muted'),
+);
+
+await click('[data-cat-filter="all"]');
+check('clearing the category filter restores rows', count('.row-item') === 2, String(count('.row-item')));
+
+// Today's expense is always in this month, so "last month" must exclude it.
+await click('[data-date-filter="last-month"]');
+check('date filter excludes rows from this month', count('.row-item') <= 1, String(count('.row-item')));
+
+await click('[data-date-filter="all"]');
+check('clearing the date filter restores rows', count('.row-item') === 2, String(count('.row-item')));
 
 /* ── stats tab ────────────────────────────────────────────────────────────── */
 

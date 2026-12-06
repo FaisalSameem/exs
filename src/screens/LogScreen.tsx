@@ -3,7 +3,15 @@ import type { Expense } from '../types';
 import { useCategoryMap, useStore } from '../lib/store';
 import { sumCents } from '../lib/stats';
 import { formatCents } from '../lib/money';
-import { relativeDayLabel, todayISO } from '../lib/dates';
+import {
+  addDays,
+  isISODate,
+  rangeForPreset,
+  relativeDayLabel,
+  startOfMonth,
+  todayISO,
+  type DateRange,
+} from '../lib/dates';
 import { ExpenseEditor } from '../components/ExpenseEditor';
 
 interface EditorState {
@@ -11,31 +19,65 @@ interface EditorState {
   key: string;
 }
 
+type LogDateFilter = 'all' | 'this-month' | 'last-month' | 'custom';
+
+const DATE_FILTERS: ReadonlyArray<{ id: LogDateFilter; label: string }> = [
+  { id: 'all', label: 'All time' },
+  { id: 'this-month', label: 'This month' },
+  { id: 'last-month', label: 'Last month' },
+  { id: 'custom', label: 'Custom' },
+];
+
 export function LogScreen() {
   const { doc } = useStore();
   const categories = useCategoryMap();
   const [query, setQuery] = useState('');
+  const [dateFilter, setDateFilter] = useState<LogDateFilter>('all');
+  const [fromDate, setFromDate] = useState(() => startOfMonth(todayISO()));
+  const [toDate, setToDate] = useState(() => todayISO());
+  const [catFilter, setCatFilter] = useState<Set<string>>(() => new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
 
   const today = todayISO();
+  const weekStart = doc.settings.weekStart;
+
+  const activeRange = useMemo<DateRange | null>(() => {
+    if (dateFilter === 'all') return null;
+    if (dateFilter === 'this-month') return rangeForPreset('this-month', today, weekStart);
+    if (dateFilter === 'last-month') return rangeForPreset('last-month', today, weekStart);
+
+    const start = fromDate <= toDate ? fromDate : toDate;
+    const last = fromDate <= toDate ? toDate : fromDate;
+    if (!isISODate(start) || !isISODate(last)) return null;
+    return { start, end: addDays(last, 1) };
+  }, [dateFilter, fromDate, toDate, today, weekStart]);
+
+  const liveExpenses = useMemo(() => doc.expenses.filter((e) => !e.deleted), [doc.expenses]);
+
+  /** Categories offered as filters: everything with history, archived included. */
+  const filterCategories = useMemo(() => {
+    const used = new Set(liveExpenses.map((e) => e.cat));
+    return doc.categories.filter((c) => !c.archived || used.has(c.id));
+  }, [doc.categories, liveExpenses]);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return liveExpenses.filter((e) => {
+      if (catFilter.size > 0 && !catFilter.has(e.cat)) return false;
+      if (activeRange && (e.date < activeRange.start || e.date >= activeRange.end)) return false;
+      if (!needle) return true;
+      const catName = categories.get(e.cat)?.name ?? '';
+      return e.title.toLowerCase().includes(needle) || catName.toLowerCase().includes(needle);
+    });
+  }, [liveExpenses, catFilter, activeRange, query, categories]);
 
   const groups = useMemo(() => {
-    const live = doc.expenses.filter((e) => !e.deleted);
-    const needle = query.trim().toLowerCase();
-    const matches = needle
-      ? live.filter((e) => {
-          const catName = categories.get(e.cat)?.name ?? '';
-          return e.title.toLowerCase().includes(needle) || catName.toLowerCase().includes(needle);
-        })
-      : live;
-
     const byDate = new Map<string, Expense[]>();
-    for (const e of matches) {
+    for (const e of filtered) {
       const bucket = byDate.get(e.date);
       if (bucket) bucket.push(e);
       else byDate.set(e.date, [e]);
     }
-
     return [...byDate.keys()]
       .sort()
       .reverse()
@@ -43,19 +85,33 @@ export function LogScreen() {
         const list = byDate.get(date)!.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         return { date, list, total: sumCents(list) };
       });
-  }, [doc.expenses, query, categories]);
+  }, [filtered]);
 
-  const totalCount = useMemo(
-    () => doc.expenses.filter((e) => !e.deleted).length,
-    [doc.expenses],
-  );
+  const totalCount = liveExpenses.length;
+  const hasFilters = query.trim() !== '' || catFilter.size > 0 || dateFilter !== 'all';
+
+  function toggleCategory(id: string) {
+    setCatFilter((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function clearFilters() {
+    setQuery('');
+    setCatFilter(new Set());
+    setDateFilter('all');
+  }
 
   return (
     <div className="screen">
       <div className="screen-head">
         <h1 className="h1">Expenses</h1>
         <span className="muted small">
-          {totalCount} {totalCount === 1 ? 'entry' : 'entries'}
+          {hasFilters ? `${filtered.length} of ${totalCount}` : `${totalCount}`}{' '}
+          {totalCount === 1 ? 'entry' : 'entries'}
         </span>
       </div>
 
@@ -82,6 +138,65 @@ export function LogScreen() {
         </div>
       ) : null}
 
+      {totalCount > 0 ? (
+        <div className="filters">
+          <div className="chips-scroll">
+            {DATE_FILTERS.map((option) => (
+              <button
+                key={option.id}
+                data-date-filter={option.id}
+                className={`chip${dateFilter === option.id ? ' is-active' : ''}`}
+                onClick={() => setDateFilter(option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="chips-scroll">
+            <button
+              data-cat-filter="all"
+              className={`chip${catFilter.size === 0 ? ' is-active' : ''}`}
+              onClick={() => setCatFilter(new Set())}
+            >
+              All
+            </button>
+            {filterCategories.map((category) => (
+              <button
+                key={category.id}
+                data-cat-filter={category.id}
+                className={`chip${catFilter.has(category.id) ? ' is-active' : ''}`}
+                onClick={() => toggleCategory(category.id)}
+              >
+                <span>{category.icon}</span>
+                {category.name}
+              </button>
+            ))}
+          </div>
+
+          {dateFilter === 'custom' ? (
+            <div className="date-row">
+              <input
+                className="input"
+                type="date"
+                value={fromDate}
+                max={toDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                aria-label="From date"
+              />
+              <input
+                className="input"
+                type="date"
+                value={toDate}
+                min={fromDate}
+                onChange={(e) => setToDate(e.target.value)}
+                aria-label="To date"
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {groups.length === 0 ? (
         <div className="empty">
           <div className="empty-emoji">{totalCount === 0 ? '🧾' : '🔍'}</div>
@@ -89,8 +204,13 @@ export function LogScreen() {
           <p>
             {totalCount === 0
               ? 'Tap the + button to log your first expense.'
-              : 'Try a different word, or clear the search.'}
+              : 'Try a different date range or category.'}
           </p>
+          {hasFilters ? (
+            <button className="btn btn-ghost" style={{ marginTop: 14 }} onClick={clearFilters}>
+              Clear filters
+            </button>
+          ) : null}
         </div>
       ) : (
         groups.map((group) => (
